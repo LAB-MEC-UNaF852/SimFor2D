@@ -1,1 +1,72 @@
-
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Simulador de inundación Formosa</title>
+<meta name="claude:search" content="Simulador interactivo de la crecida del río Paraguay en la ciudad de Formosa, de Lab-Mec. Un mapa satelital a pantalla completa con línea de tiempo de 2006 a 2026 y pronóstico muestra qué zonas quedarían con agua. Permite romper la defensa, simular lluvia y bombas, guardar escenarios y exportar el mapa. Panel oscuro, visor satelital, mapa de inundación.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="css/estilos.css"></head><body>
+<div class="aviso">Simulación no oficial, no usar para decidir en la emergencia. Defensa Civil 103, Prefectura 106.</div>
+<div id="caja"><canvas id="mapa" aria-label="Mapa de Formosa con las zonas que quedarían con agua"></canvas></div>
+<button id="abrir" aria-expanded="false">Controles</button>
+<div id="izq" class="p">
+<div class="marca"><!--LOGO--><img id="logo" alt="LAB MEC" src="img/logo.png"><div><h1>Simulador de inundación de Formosa</h1><span class="ver">Lab-Mec · Versión 2.3</span></div></div>
+<form id="buscar" class="linea" style="margin-top:10px;flex-wrap:nowrap"><input id="lugar" type="search" list="lista" placeholder="Buscar barrio o calle" aria-label="Buscar barrio, calle o escuela"><button aria-label="Buscar">Ir</button></form><datalist id="lista"></datalist><p class="nota" id="b-msg" role="status"></p>
+<label class="et" for="modo">Escenario</label><select id="modo"><option value="con">Defensas sanas</option><option value="rota">Romper la defensa</option><option value="lluvia">Lluvia y bombas</option><option value="sin">Sin defensas</option></select>
+<div id="rotura" hidden><div id="solo-rota"><p class="nota" id="ayuda" style="margin-top:6px"></p>
+<label class="r" for="ancho">Ancho de la brecha <b id="v-ancho"></b></label><input id="ancho" type="range" min="1" max="6" step="1" value="2"></div>
+<div id="solo-lluvia"><p class="nota" id="ayuda2" style="margin-top:6px"></p>
+<label class="r" for="mm">Lluvia total <b id="v-mm"></b></label><input id="mm" type="range" min="10" max="300" step="5" value="100">
+<label class="r" for="horas">Duración <b id="v-horas"></b></label><input id="horas" type="range" min="1" max="48" step="1" value="6">
+<label class="r" for="escurre">Parte que escurre <b id="v-escurre"></b></label><input id="escurre" type="range" min="20" max="100" step="5" value="60"></div>
+<div class="fila" style="margin:8px 0"><button id="correr" class="si">Iniciar</button><button id="reiniciar">Volver a cero</button></div>
+<label class="r" for="caudal">Caudal de cada bomba <b id="v-caudal"></b></label><input id="caudal" type="range" min="0" max="4" step="0.1" value="0.7">
+<p class="nota">Tocá una estación para apagarla. Ubicación aproximada; caudal supuesto, salvo La Floresta y San Juan 1.</p><div class="fila chips" id="bombas" style="flex-wrap:wrap;margin-top:6px"></div></div>
+<div id="bloque-lag"><label class="et" for="lagunas">Lagunas internas</label><select id="lagunas"><option value="foto">Como en la foto del 23/12</option><option value="dif">Supuesto: crecen con el río</option></select><div id="solo-dif"><label class="r" for="dif">Metros por debajo del río <b id="v-dif"></b></label><input id="dif" type="range" min="0" max="4" step="0.1" value="1"><p class="nota">Supuesto, no medición. No calcula la velocidad de la filtración.</p></div></div>
+<label class="et" for="fondo">Mapa de fondo</label><select id="fondo"></select>
+<label class="et" for="tono">Colores del agua</label><select id="tono"><option value="hoy">Medido y lo que se suma</option><option value="prof">Profundidad</option></select>
+<label class="r" for="nivel">Altura del río a mano <b id="v-nivel"></b></label><input id="nivel" type="range" min="0.5" max="12.5" step="0.01" value="9.5">
+<details><summary>Capas de OpenStreetMap</summary><div class="fila chips" id="capas" style="flex-wrap:wrap"></div></details>
+<details><summary>Ajustar supuestos</summary>
+<label class="r" for="cero">Cero de la escala (m IGN) <b id="v-cero"></b></label><input id="cero" type="range" min="46.3" max="48.3" step="0.05" value="47.3">
+<label class="r" for="corona">Coronamiento (m de escala) <b id="v-corona"></b></label><input id="corona" type="range" min="10" max="12.5" step="0.05" value="11.7">
+<label class="r" for="costa">Paseo costanero (m de escala) <b id="v-costa"></b></label><input id="costa" type="range" min="9.5" max="13" step="0.1" value="11">
+<label class="r" for="margen">Margen de error (± m) <b id="v-margen"></b></label><input id="margen" type="range" min="0" max="2" step="0.1" value="1">
+<label class="r" for="manning">Rugosidad de Manning <b id="v-manning"></b></label><input id="manning" type="range" min="0.02" max="0.12" step="0.005" value="0.05">
+<button id="fabrica">Volver a los valores iniciales</button></details>
+</div>
+<div id="der" class="p"><div class="fila"><button id="png">PNG</button><button id="copiar">Compartir</button><button id="abrir-a">Análisis</button></div><p class="nota" id="d-msg" role="status"></p><span class="et" id="t-res">Resultados</span><dl id="datos" style="margin-top:0"></dl></div>
+<div id="zoom"><button id="mas" aria-label="Acercar">+</button><button id="menos" aria-label="Alejar">−</button></div>
+<div id="celda" role="status">Cargando el terreno…</div>
+<div id="tiempo" class="p">
+<div class="linea"><button id="play" aria-label="Reproducir los días">▶</button><button id="ant" aria-label="Día anterior">‹</button><input id="fecha" type="date" aria-label="Fecha"><button id="sig" aria-label="Día siguiente">›</button><span id="lectura"></span><span id="clase"></span><span id="estado"></span><span class="nota" id="disp"></span></div>
+<canvas id="grafico" aria-hidden="true"></canvas>
+<input id="dia" type="range" min="0" max="1" step="1" aria-label="Línea de tiempo">
+<div class="fila chips" id="periodos"></div>
+<p class="nota" id="rango" style="margin-top:6px"></p><p id="ojo" style="font-size:13px;font-weight:600;color:var(--ambar)"></p><div id="ley"></div>
+<p id="fuentes">Imágenes: Copernicus Sentinel-2. Calles, barrios y defensas: © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>. Alturas y pronóstico: <a href="https://alerta.ina.gob.ar/a5/reportes/reporte_diario">INA y Prefectura</a>. Detrás de la línea violeta, “seco” no es seguro: esa defensa es supuesta.</p>
+</div>
+<div id="analisis" class="p" role="dialog" aria-label="Análisis" hidden><div class="in"><div class="cab"><h2>Herramientas de análisis · Versión 2.3</h2><button id="cerrar-a">Volver al mapa</button></div>
+<div class="g"><div class="t"><h3>Escenarios de prueba</h3><p>Configuraciones hipotéticas para explorar el simulador. No son pronósticos ni escenarios oficiales.</p><div class="fila"><button data-v2-preset="base">Río 9,50 m · defensas sanas</button><button data-v2-preset="alto">Río 10,50 m · defensas sanas</button><button data-v2-preset="lluvia">Lluvia hipotética · 100 mm</button><button data-v2-preset="rotura">Explorar rotura hipotética</button></div></div>
+<div class="t"><h3>Registrar la configuración actual</h3><label for="v2-name">Nombre del escenario</label><input id="v2-name" type="text" maxlength="70" placeholder="Ej.: crecida de prueba diciembre" style="margin:4px 0 8px"><div class="fila"><button id="v2-save">Guardar en este navegador</button><button id="v2-json">Exportar JSON</button><button id="v2-csv">Exportar ficha CSV</button><button id="v2-png">Exportar mapa PNG</button></div><p id="v2-msg" role="status" style="margin-top:8px"></p></div>
+<div class="t"><h3>Configuración activa</h3><div id="v2-current"></div></div>
+<div class="t"><h3>Escenarios guardados</h3><ol id="v2-saved"></ol><button id="v2-clear">Borrar los guardados</button></div></div>
+<h3>Registro de procedencia y calidad de datos</h3><p class="nota">Describe el estado documental informado por el propio simulador. No implica validación independiente.</p>
+<table><thead><tr><th>Componente</th><th>Dato utilizado</th><th>Estado y limitación</th><th>Acción recomendada</th></tr></thead><tbody id="registro"></tbody></table>
+<h3 style="margin-top:26px">Qué calcula y qué no</h3><div class="g">
+<div class="t"><h3>Mapa por altura</h3><p>El río se toma como un plano horizontal a la altura elegida. Se moja una celda solo si el agua puede llegar desde el cauce sin pasar por terreno más alto o por la defensa. No incluye la pendiente del río, el tiempo que tarda en llegar, la lluvia ni las bombas.</p></div>
+<div class="t"><h3>Rotura de la defensa</h3><p>Resuelve el avance del agua en 2D con la ecuación de inercia local (Bates y otros, 2010) en celdas de unos 60 m. La brecha se abre de golpe y el río no baja. Los tiempos son orientativos. Todavía no es el modelo de elementos finitos del proyecto.</p></div>
+<div class="t"><h3>Bombas</h3><p>Vialidad informa <a href="https://agenfor.com.ar/2026/08/vialidad-provincial-dejo-operativa-la-nueva-electrobomba-en-la-estacion-del-barrio-la-floresta/">12 estaciones de bombeo</a>. Se muestran las 8 que se pudieron nombrar, y su lugar exacto es aproximado. El único caudal publicado es el de las electrobombas nuevas de La Floresta y <a href="https://agenfor.com.ar/2026/08/instalaron-una-nueva-electrobomba-en-el-barrio-san-juan-1-para-reforzar-el-sistema-de-defensa/">San Juan 1</a>: 700 litros por segundo cada una. Para las demás, 0,7 m³/s es un supuesto. No se conoce cuáles funcionan en este momento.</p></div>
+<div class="t"><h3>Lluvia y desagote</h3><p>La lluvia cae pareja dentro del anillo de defensa, escurre por el terreno y solo sale por las bombas. No incluye desagües entubados, canales ni lagunas ya llenas. Sirve para comparar casos, no para saber qué cuadra se anega.</p></div>
+<div class="t"><h3>Cero de la escala</h3><p>47,30 m IGN. Sale de un dato del <a href="https://formosa.gob.ar/noticia/19246/39/el_anillo_de_defensas_de_la_ciudad_a_lo_largo_de_sus_15_kilometros_fue_fortalecido">Gobierno de Formosa (2015)</a>: cota 59 m equivale a 11,70 m en el hidrómetro. Falta confirmarlo con el INA y verificar la diferencia entre la cota IGN y la del terreno (EGM2008).</p></div>
+<div class="t"><h3>Defensas</h3><p>Los tramos rojos están relevados en OpenStreetMap. Entre Laguna Siam, San José Obrero y Bernardino Rivadavia siguen una traza basada en el Plano N° 5 (<a href="https://github.com/santidkk-adkx/mapa-rio-formosa">trabajo personal, no oficial</a>), que coincide con el terraplén que se ve en Sentinel-2 el 23/12/2026. Los violetas son supuestos y pueden no existir: ahí una zona seca en el mapa puede inundarse. El terraplén queda abierto en el puente de la Av. Ribereña, por donde el río entra al riacho Formosa. Se supone un coronamiento parejo de 11,70 m. Hay que pedir la traza y las cotas a la Provincia. El muro de Alberdi no está incluido, así que ese lado aparece más inundado de lo que correspondería.</p></div>
+<div class="t"><h3>Lagunas internas</h3><p>Es la laguna de San José Obrero, del lado protegido. «Como en la foto» usa el tamaño que se ve en Sentinel-2 el 23/12/2026. El supuesto pone el agua a cierta distancia por debajo del río y la hace subir al mismo ritmo, como si entrara por filtración. No hay mediciones de su nivel ni de la filtración.</p></div>
+<div class="t"><h3>Paseo costanero</h3><p>Traza de OpenStreetMap. Las alturas, unos 11 m en el paseo y 12 m en el puente, son aproximadas e informadas por un vecino; no se encontró una cota publicada. El <a href="https://www.formosa.gob.ar/noticia/12567/12/preven_inminente_inauguracion_de_obras_de_la_costanera">Gobierno de Formosa (2011)</a> informó un terraplén recrecido seis metros y un puente de 60 m sobre el riacho Formosa. El agua pasa por debajo del puente. No es una defensa: el río lo rodea por la punta.</p></div>
+<div class="t"><h3>Terreno</h3><p>Celdas de 30 m, sin edificios ni árboles, con errores típicos de 1 a 2 m. No distingue una cuadra de otra. La franja de duda muestra lo que se sumaría si el error fuera el margen elegido.</p></div>
+<div class="t"><h3>Fuentes</h3><p>Terreno FABDEM v1-2 (CC BY-NC-SA 4.0, uso no comercial). Calles, barrios, riachos, instalaciones y defensas relevadas © colaboradores de OpenStreetMap (ODbL), consulta de noviembre y diciembre de 2026. Edificios de Microsoft (ODbL). Datos procesados y tramos supuestos: <a href="https://github.com/MaxiColmena/operacion-agua-formosa">Operación Agua</a>. Alturas: <a href="https://alerta.ina.gob.ar/a5/reportes/reporte_diario">INA y Prefectura</a>.</p></div>
+</div>
+<p><b>Advertencia:</b> herramienta experimental de exploración. Los mapas y métricas no deben utilizarse para alertas, evacuaciones, seguros ni decisiones de emergencia. Requiere calibración y validación con niveles, caudales y huellas de inundación observadas.</p></div></div>
+<script src="js/motor.js"></script>
+<script src="datos/terreno.js"></script>
+<script src="datos/satelite.js"></script>
+<script src="datos/estado.js"></script>
+<script src="js/app.js"></script>
+</body></html>
